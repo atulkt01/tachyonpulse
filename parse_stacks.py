@@ -22,6 +22,10 @@ def parse_file(filepath):
     print(f"Total lines: {total_lines}")
     print(f"Total samples: {total_samples}")
     print(f"Unique functions: {len(func_counts)}")
+    print("\nTop 10 functions (inclusive):")
+    for func, count in func_counts.most_common(10):
+        pct = (count / total_samples) * 100 if total_samples else 0
+        print(f"  {pct:5.1f}%  {count:8d}  {func}")
 
 
 if __name__ == "__main__":

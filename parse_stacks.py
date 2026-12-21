@@ -1,10 +1,11 @@
 from collections import Counter
 
 
-def parse_file(filepath):
+def parse_file(filepath, show_self=False):
     total_lines = 0
     total_samples = 0
     func_counts = Counter()
+    self_counts = Counter()
 
     with open(filepath, "r") as f:
         for line in f:
@@ -16,14 +17,19 @@ def parse_file(filepath):
             count = int(count_str)
             total_samples += count
 
-            for func in set(stack.split(";")):
+            frames = stack.split(";")
+            for func in set(frames):
                 func_counts[func] += count
+            self_counts[frames[-1]] += count
 
     print(f"Total lines: {total_lines}")
     print(f"Total samples: {total_samples}")
     print(f"Unique functions: {len(func_counts)}")
-    print("\nTop 10 functions (inclusive):")
-    for func, count in func_counts.most_common(10):
+
+    counts = self_counts if show_self else func_counts
+    label = "self (leaf)" if show_self else "inclusive"
+    print(f"\nTop 10 functions ({label}):")
+    for func, count in counts.most_common(10):
         pct = (count / total_samples) * 100 if total_samples else 0
         print(f"  {pct:5.1f}%  {count:8d}  {func}")
 

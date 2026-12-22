@@ -1,7 +1,8 @@
+import argparse
 from collections import Counter
 
 
-def parse_file(filepath, show_self=False):
+def parse_file(filepath, show_self=False, top_n=10):
     total_lines = 0
     total_samples = 0
     func_counts = Counter()
@@ -28,11 +29,37 @@ def parse_file(filepath, show_self=False):
 
     counts = self_counts if show_self else func_counts
     label = "self (leaf)" if show_self else "inclusive"
-    print(f"\nTop 10 functions ({label}):")
-    for func, count in counts.most_common(10):
+    print(f"\nTop {top_n} functions ({label}):")
+    for func, count in counts.most_common(top_n):
         pct = (count / total_samples) * 100 if total_samples else 0
         print(f"  {pct:5.1f}%  {count:8d}  {func}")
 
 
+def main():
+    parser = argparse.ArgumentParser(
+        description="Summarize folded stack trace files."
+    )
+    parser.add_argument(
+        "filepath",
+        nargs="?",
+        default="run1.txt",
+        help="Path to the folded stack file (default: run1.txt)",
+    )
+    parser.add_argument(
+        "--self",
+        action="store_true",
+        dest="show_self",
+        help="Show top functions by self (leaf) sample count",
+    )
+    parser.add_argument(
+        "--top",
+        type=int,
+        default=10,
+        help="Number of top functions to display (default: 10)",
+    )
+    args = parser.parse_args()
+    parse_file(args.filepath, show_self=args.show_self, top_n=args.top)
+
+
 if __name__ == "__main__":
-    parse_file("run1.txt")
+    main()

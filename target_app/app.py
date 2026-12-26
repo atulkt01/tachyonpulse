@@ -4,6 +4,7 @@ import time
 from fastapi import FastAPI
 
 app = FastAPI()
+leaked = []
 print("Target app PID:", os.getpid())
 
 
@@ -19,3 +20,8 @@ def cpu():
 async def block():
     time.sleep(0.05)
     return {"route": "block"}
+
+@app.get("/leak")
+def leak():
+    leaked.append("x" * 100_000)
+    return {"route": "leak", "items": len(leaked)}

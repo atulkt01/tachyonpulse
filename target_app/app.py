@@ -1,10 +1,16 @@
 import os
 import time
+import threading
 
 from fastapi import FastAPI
 
 app = FastAPI()
 leaked = []
+def worker():
+    while True:
+        total = sum(range(100_000))
+        time.sleep(1)
+threading.Thread(target=worker, name="worker", daemon=True).start()
 print("Target app PID:", os.getpid())
 
 

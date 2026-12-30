@@ -1,12 +1,13 @@
 import argparse
+import json
 import sys
 from collections import Counter
 
 
-def detect_blockers(file_path, threshold_ms=50, top_n=10):
+def analyze_blockers(file_path, threshold_ms=50, top_n=10):
     """
-    Scan folded stack samples for event loop blocking frames
-    (common asyncio/IO stalls) and summarize hung process hotspots.
+    Parse folded stack samples and return a structured report
+    of suspected event loop blocking frames.
     """
     blocker_keywords = (
         "sleep", "recv", "read", "wait", "acquire",
@@ -41,19 +42,60 @@ def detect_blockers(file_path, threshold_ms=50, top_n=10):
         sys.exit(1)
 
     if total_samples == 0:
-        print("No valid stack samples found.")
+        return None
+
+    block_pct = round((blocked_samples / total_samples) * 100, 2)
+    top_blockers = [
+        {
+            "frame": frame,
+            "samples": count,
+            "percentage": round((count / total_samples) * 100, 2),
+        }
+        for frame, count in blocker_counts.most_common(top_n)
+    ]
+
+    return {
+        "file": file_path,
+        "total_samples": total_samples,
+        "blocked_samples": blocked_samples,
+        "blocked_percentage": block_pct,
+        "threshold_ms": threshold_ms,
+        "top_blockers": top_blockers,
+    }
+
+
+def detect_blockers(file_path, threshold_ms=50, top_n=10, as_json=False, output_path=None):
+    """
+    Scan folded stack samples for event loop blocking frames
+    and print or export the summary report.
+    """
+    report = analyze_blockers(file_path, threshold_ms=threshold_ms, top_n=top_n)
+    if report is None:
+        if as_json:
+            text = json.dumps({"file": file_path, "total_samples": 0, "top_blockers": []}, indent=2)
+            print(text)
+        else:
+            print("No valid stack samples found.")
         return
 
-    block_pct = (blocked_samples / total_samples) * 100
-    print(f"Total Samples   : {total_samples}")
-    print(f"Blocked Samples : {blocked_samples} ({block_pct:.2f}%)")
-    print(f"Threshold (ms)  : {threshold_ms}ms")
+    if as_json:
+        text = json.dumps(report, indent=2)
+        if output_path:
+            with open(output_path, "w", encoding="utf-8") as out:
+                out.write(text + "\n")
+            print(f"JSON report written to {output_path}")
+        else:
+            print(text)
+        return
+
+    print(f"Total Samples   : {report['total_samples']}")
+    print(f"Blocked Samples : {report['blocked_samples']} ({report['blocked_percentage']:.2f}%)")
+    print(f"Threshold (ms)  : {report['threshold_ms']}ms")
     print("-" * 55)
     print(f"Top {top_n} Suspected Event Loop Blockers:")
 
-    for frame, count in blocker_counts.most_common(top_n):
-        pct = (count / total_samples) * 100
-        print(f"  {count:6d} ({pct:5.2f}%)  {frame}")
+    for item in report["top_blockers"]:
+        print(f"  {item['samples']:6d} ({item['percentage']:5.2f}%)  {item['frame']}")
 
 
 def main():
@@ -63,9 +105,17 @@ def main():
     parser.add_argument("input_file", help="Path to folded stack file (e.g., run1.txt)")
     parser.add_argument("--threshold", type=int, default=50, help="Blocking threshold in ms (default: 50)")
     parser.add_argument("--top", type=int, default=10, help="Number of top blocker frames to show (default: 10)")
+    parser.add_argument("--json", action="store_true", help="Output report as structured JSON")
+    parser.add_argument("-o", "--output", help="Write JSON report to a file path")
     args = parser.parse_args()
 
-    detect_blockers(args.input_file, args.threshold, args.top)
+    detect_blockers(
+        args.input_file,
+        threshold_ms=args.threshold,
+        top_n=args.top,
+        as_json=args.json,
+        output_path=args.output,
+    )
 
 
 if __name__ == "__main__":
